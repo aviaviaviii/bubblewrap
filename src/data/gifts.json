@@ -1,5 +1,19 @@
 [
   {
+    "slug": "calendar-2027",
+    "title": "Calendar 2027",
+    "image": "/images/calendar-2027.webp",
+    "imageAlt": "Calendar 2027",
+    "price": 699,
+    "tags": [
+      "live"
+    ],
+    "date": "2026-12-03",
+    "link": "https://rodanotes.com/products/calendar-2027",
+    "description": "",
+    "draft": true
+  },
+  {
     "slug": "woolsworth-colouring-box",
     "title": "WOOLSWORTH COLOURING BOX",
     "image": "/images/woolsworth-colouring-box.webp",
