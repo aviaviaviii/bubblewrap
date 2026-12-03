@@ -1,5 +1,20 @@
 [
   {
+    "slug": "woolsworth-colouring-box",
+    "title": "WOOLSWORTH COLOURING BOX",
+    "image": "/images/woolsworth-colouring-box.webp",
+    "imageAlt": "WOOLSWORTH COLOURING BOX",
+    "price": 1300,
+    "tags": [
+      "live",
+      "play"
+    ],
+    "date": "2026-12-03",
+    "link": "https://varnamstore.in/products/woolsworth-colouring-box",
+    "description": "",
+    "draft": true
+  },
+  {
     "slug": "wine-red-whistling-kettle-16-liters-cotton-series",
     "title": "Wine Red Whistling Kettle (1.6 Liters) Cotton Series",
     "image": "/images/wine-red-whistling-kettle-16-liters-cotton-series.webp",
