@@ -1,5 +1,20 @@
 [
   {
+    "slug": "scale",
+    "title": "Scale",
+    "image": "/images/scale.webp",
+    "imageAlt": "Scale",
+    "price": 15000,
+    "tags": [
+      "live",
+      "work"
+    ],
+    "date": "2026-12-03",
+    "link": "https://outoftheshed.shop/products/scale",
+    "description": "",
+    "draft": true
+  },
+  {
     "slug": "calendar-2027",
     "title": "Calendar 2027",
     "image": "/images/calendar-2027.webp",
