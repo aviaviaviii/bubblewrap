@@ -75,7 +75,7 @@ To edit a gift (price, tags, link), change its entry in `src/data/gifts.json`. T
 
 ## Newsletter
 
-The footer form sends each signup to a Google Sheet through a small Apps Script ([newsletter/apps-script.gs](newsletter/apps-script.gs)). It adds a row with the time, the email and the page, skips duplicates, and ignores bots that fill the hidden `website` field. After sending, the reader lands on `/success`.
+The footer form sends each signup to a Google Sheet through a small Apps Script ([newsletter/apps-script.gs](newsletter/apps-script.gs)). It adds a row with the time, the email and the page, skips duplicates, and ignores bots that fill the hidden `website` field. The script replies with JSON (`{ok: true}` after the row is written, or `{ok: false, error: "..."}`). After a successful reply, the reader lands on `/success`.
 
 It's set up: the script's web app URL is `newsletter.action` in `src/site.config.ts`. `PUBLIC_NEWSLETTER_ACTION` overrides it, for example to test against another sheet.
 
@@ -87,7 +87,7 @@ To set it up again (a new sheet or a new Google account):
 4. Copy the web app URL (ends in `/exec`). Opening it in a browser should say "bubblewrap signups are open".
 5. Put it in `newsletter.action` in `src/site.config.ts` (or set `PUBLIC_NEWSLETTER_ACTION` to override). Rebuild.
 
-If you edit the script later, use **Deploy → Manage deployments → Edit → New version** so the URL stays the same.
+If you edit the script later, use **Deploy → Manage deployments → Edit → New version** so the URL stays the same. Keep Execute as **Me** and Who has access **Anyone**.
 
 To send the newsletter, export the `signups` tab as CSV and import it into whichever tool sends the email.
 

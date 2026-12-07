@@ -104,7 +104,8 @@ const marqueeItems = [...site.marquee, ...site.marquee];
       })();
     </script>
     {/* Bundled, not inline: the submit handler lives in newsletter-tracking so tests
-        can cover it without a DOM. Same no-cors POST, then /success, as before. */}
+        can cover it without a DOM. CORS form POST, then /success on a confirmed
+        (or still-compatible plain "ok") reply. */}
     <script>
       import { bindNewsletterForm } from "../lib/newsletter-tracking";
       const form = document.getElementById("subscribe");
