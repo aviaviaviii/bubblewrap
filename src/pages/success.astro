@@ -19,6 +19,13 @@ import Head from "../components/Head.astro";
       <p>Thanks love &lt;3</p>
       <a href="/">Woahh! take me back</a>
     </main>
+    {/* Fires newsletter_signup only when the form stored a successful send.
+        Direct visits to /success do nothing. PostHog itself records the pageview
+        from the snippet in Head.astro, same as the rest of the site. */}
+    <script>
+      import { flushNewsletterSignup, pageCapture } from "../lib/newsletter-tracking";
+      flushNewsletterSignup({ storage: sessionStorage, capture: pageCapture() });
+    </script>
   </body>
 </html>
 
