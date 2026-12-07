@@ -125,6 +125,15 @@ describe.skipIf(!built)("built site", () => {
     const h = html("/");
     expect(h).toContain(`action="${site.newsletter.action}"`);
     expect(h).toMatch(/name="website"[^>]*tabindex="-1"|tabindex="-1"[^>]*name="website"/);
+    expect(h).toMatch(/data-placement="footer"/);
+  });
+
+  it("public pages including /success load PostHog, and /admin does not", () => {
+    for (const path of publicPages) {
+      expect(html(path), path).toContain("posthog.init");
+      expect(html(path), path).toContain(site.posthog.key);
+    }
+    expect(html("/admin")).not.toContain("posthog.init");
   });
 
   it("the API is a server function, not a static file", () => {

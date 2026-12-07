@@ -67,7 +67,7 @@ const marqueeItems = [...site.marquee, ...site.marquee];
       {/* Posts to the Google Sheet's Apps Script (newsletter/apps-script.gs).
           "website" is a honeypot: hidden from people, so only bots fill it.
           "page" records where the signup happened. */}
-      <form class="subscribe" method="POST" action={site.newsletter.action || undefined} data-success={site.newsletter.success} id="subscribe">
+      <form class="subscribe" method="POST" action={site.newsletter.action || undefined} data-success={site.newsletter.success} data-placement="footer" id="subscribe">
         <input type="email" name="email" placeholder="name@email.com" required autocomplete="email" aria-label="Email" />
         <input type="hidden" name="page" value={Astro.url.pathname} />
         <span class="hp" aria-hidden="true"><input type="text" name="website" tabindex="-1" autocomplete="off" /></span>
@@ -101,26 +101,14 @@ const marqueeItems = [...site.marquee, ...site.marquee];
           window.bwSetTheme(isDark() ? "light" : "dark");
           sync();
         });
-
-        // Newsletter: send in the background, then show the /success page.
-        // Apps Script doesn't allow reading the response cross-origin (no-cors), so a
-        // request that reaches it counts as sent; only a network failure shows "Try again".
-        const form = document.getElementById("subscribe");
-        const button = form.querySelector("button");
-        form.addEventListener("submit", async (e) => {
-          e.preventDefault();
-          if (!form.getAttribute("action")) { button.textContent = "Soon!"; return; }
-          button.disabled = true;
-          button.textContent = "Sending";
-          try {
-            await fetch(form.action, { method: "POST", mode: "no-cors", body: new URLSearchParams(new FormData(form)) });
-            location.href = form.dataset.success;
-          } catch {
-            button.disabled = false;
-            button.textContent = "Try again";
-          }
-        });
       })();
+    </script>
+    {/* Bundled, not inline: the submit handler lives in newsletter-tracking so tests
+        can cover it without a DOM. Same no-cors POST, then /success, as before. */}
+    <script>
+      import { bindNewsletterForm } from "../lib/newsletter-tracking";
+      const form = document.getElementById("subscribe");
+      if (form instanceof HTMLFormElement) bindNewsletterForm(form);
     </script>
   </body>
 </html>

@@ -223,7 +223,28 @@ test.describe("night mode", () => {
   });
 });
 
+async function installCaptureSpy(page: import("@playwright/test").Page) {
+  // Stub PostHog before the page snippet runs. The official loader leaves an
+  // existing window.posthog alone when __loaded is set, so tests can record
+  // captures without sending anything to the project.
+  await page.addInitScript(() => {
+    const events: { event: string; properties?: Record<string, unknown> }[] = [];
+    (window as unknown as { __bwEvents: typeof events }).__bwEvents = events;
+    (window as unknown as { posthog: { __loaded: boolean; init: () => void; capture: (event: string, properties?: Record<string, unknown>) => void } }).posthog = {
+      __loaded: true,
+      init() {},
+      capture(event, properties) {
+        events.push({ event, properties: { ...(properties || {}) } });
+      },
+    };
+  });
+}
+
 test.describe("newsletter", () => {
+  test.beforeEach(async ({ page }) => {
+    await installCaptureSpy(page);
+  });
+
   test("a signup posts to the Apps Script and lands on /success", async ({ page }) => {
     let sent: URLSearchParams | null = null;
     await page.route(SCRIPT, async (route) => {
@@ -262,5 +283,55 @@ test.describe("newsletter", () => {
     await page.goto("/success");
     await page.getByRole("link", { name: "Woahh! take me back" }).click();
     await expect(page).toHaveURL(/\/$/);
+  });
+
+  test("a successful signup fires newsletter_signup on /success, with no email", async ({ page }) => {
+    await page.route(SCRIPT, (route) => route.fulfill({ status: 200, body: "ok" }));
+    await page.goto("/live");
+    await page.getByLabel("Email").fill("reader@example.com");
+    const eventsBeforeClick = await page.evaluate(() => (window as unknown as { __bwEvents: unknown[] }).__bwEvents.slice());
+    expect(eventsBeforeClick).toEqual([]);
+    await page.getByRole("button", { name: "Subscribe" }).click();
+    await expect(page).toHaveURL(/\/success$/);
+    await expect.poll(async () =>
+      page.evaluate(() => (window as unknown as { __bwEvents: { event: string }[] }).__bwEvents.filter((e) => e.event === "newsletter_signup").length),
+    ).toBe(1);
+    const events = await page.evaluate(() => (window as unknown as { __bwEvents: { event: string; properties?: Record<string, unknown> }[] }).__bwEvents);
+    const signups = events.filter((e) => e.event === "newsletter_signup");
+    const failures = events.filter((e) => e.event === "newsletter_signup_failed");
+    expect(signups).toEqual([{ event: "newsletter_signup", properties: { page: "/live", placement: "footer" } }]);
+    expect(failures).toEqual([]);
+    expect(JSON.stringify(events)).not.toMatch(/reader@example\.com|email/i);
+  });
+
+  test("a network failure fires newsletter_signup_failed with error and no email", async ({ page }) => {
+    await page.route(SCRIPT, (route) => route.abort("internetdisconnected"));
+    await page.goto("/");
+    await page.getByLabel("Email").fill("reader@example.com");
+    await page.getByRole("button", { name: "Subscribe" }).click();
+    await expect(page.getByRole("button", { name: "Try again" })).toBeEnabled();
+    const events = await page.evaluate(() => (window as unknown as { __bwEvents: { event: string; properties?: Record<string, unknown> }[] }).__bwEvents);
+    expect(events).toEqual([{ event: "newsletter_signup_failed", properties: { error: "network" } }]);
+    expect(JSON.stringify(events)).not.toMatch(/reader@example\.com|email/i);
+    expect(page.url()).not.toMatch(/success/);
+  });
+
+  test("an invalid email does not fire a signup or failure event", async ({ page }) => {
+    let calls = 0;
+    await page.route(SCRIPT, (route) => (calls++, route.fulfill({ body: "ok" })));
+    await page.goto("/");
+    await page.getByLabel("Email").fill("not-an-email");
+    await page.getByRole("button", { name: "Subscribe" }).click();
+    await expect(page).toHaveURL(/\/$/);
+    expect(calls).toBe(0);
+    const events = await page.evaluate(() => (window as unknown as { __bwEvents: unknown[] }).__bwEvents);
+    expect(events).toEqual([]);
+  });
+
+  test("a direct visit to /success does not fire newsletter_signup", async ({ page }) => {
+    await page.goto("/success");
+    await expect(page.getByText("Thanks love <3")).toBeVisible();
+    const events = await page.evaluate(() => (window as unknown as { __bwEvents: unknown[] }).__bwEvents);
+    expect(events).toEqual([]);
   });
 });
