@@ -240,6 +240,20 @@ async function installCaptureSpy(page: import("@playwright/test").Page) {
   });
 }
 
+
+function expectNoEmailInEvents(
+  events: { event: string; properties?: Record<string, unknown> }[],
+  url: string,
+) {
+  for (const ev of events) {
+    expect(ev.properties ?? {}).not.toHaveProperty("email");
+    expect(JSON.stringify(ev.properties ?? {})).not.toMatch(/reader@example\.com/i);
+  }
+  expect(JSON.stringify(events)).not.toMatch(/reader@example\.com/i);
+  expect(url).not.toMatch(/reader@example\.com/i);
+  expect(url).not.toMatch(/[?&]email=/i);
+}
+
 test.describe("newsletter", () => {
   test.beforeEach(async ({ page }) => {
     await installCaptureSpy(page);
@@ -301,7 +315,7 @@ test.describe("newsletter", () => {
     const failures = events.filter((e) => e.event === "newsletter_signup_failed");
     expect(signups).toEqual([{ event: "newsletter_signup", properties: { page: "/live", placement: "footer", confirmed: false } }]);
     expect(failures).toEqual([]);
-    expect(JSON.stringify(events)).not.toMatch(/reader@example\.com/);
+    expectNoEmailInEvents(events, page.url());
   });
 
   test("a network failure fires newsletter_signup_failed with error and no email", async ({ page }) => {
@@ -312,7 +326,7 @@ test.describe("newsletter", () => {
     await expect(page.getByRole("button", { name: "Try again" })).toBeEnabled();
     const events = await page.evaluate(() => (window as unknown as { __bwEvents: { event: string; properties?: Record<string, unknown> }[] }).__bwEvents);
     expect(events).toEqual([{ event: "newsletter_signup_failed", properties: { error: "network" } }]);
-    expect(JSON.stringify(events)).not.toMatch(/reader@example\.com/);
+    expectNoEmailInEvents(events, page.url());
     expect(page.url()).not.toMatch(/success/);
   });
 
@@ -351,7 +365,7 @@ test.describe("newsletter", () => {
       { event: "newsletter_signup", properties: { page: "/live", placement: "footer", confirmed: true } },
     ]);
     expect(events.filter((e) => e.event === "newsletter_signup_failed")).toEqual([]);
-    expect(JSON.stringify(events)).not.toMatch(/reader@example\.com/);
+    expectNoEmailInEvents(events, page.url());
   });
 
   test("a JSON ok false reply fires newsletter_signup_failed with the script error", async ({ page }) => {
@@ -364,7 +378,7 @@ test.describe("newsletter", () => {
     await expect(page.getByRole("button", { name: "Try again" })).toBeEnabled();
     const events = await page.evaluate(() => (window as unknown as { __bwEvents: { event: string; properties?: Record<string, unknown> }[] }).__bwEvents);
     expect(events).toEqual([{ event: "newsletter_signup_failed", properties: { error: "write_failed" } }]);
-    expect(JSON.stringify(events)).not.toMatch(/reader@example\.com/);
+    expectNoEmailInEvents(events, page.url());
     expect(page.url()).not.toMatch(/success/);
   });
 
@@ -376,6 +390,7 @@ test.describe("newsletter", () => {
     await expect(page.getByRole("button", { name: "Try again" })).toBeEnabled();
     const events = await page.evaluate(() => (window as unknown as { __bwEvents: { event: string; properties?: Record<string, unknown> }[] }).__bwEvents);
     expect(events).toEqual([{ event: "newsletter_signup_failed", properties: { error: "bad_response" } }]);
+    expectNoEmailInEvents(events, page.url());
     expect(page.url()).not.toMatch(/success/);
   });
 });

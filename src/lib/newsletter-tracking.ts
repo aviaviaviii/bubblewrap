@@ -125,7 +125,8 @@ export async function sendNewsletter(opts: {
   opts.onSending?.();
   let response: Response;
   try {
-    // No custom headers: URLSearchParams is form-encoded and does not trigger a preflight.
+    // Never add custom headers. URLSearchParams is form-encoded and stays a simple request;
+    // a CORS preflight would fail against Apps Script.
     response = await opts.fetch(opts.action, { method: "POST", body: opts.body, redirect: "follow" });
   } catch {
     captureSignupFailed(opts.capture, "network");
