@@ -1,5 +1,19 @@
 [
   {
+    "slug": "cherry-red-halter-bikini-top",
+    "title": "Cherry Red Halter Bikini Top",
+    "image": "/images/cherry-red-halter-bikini-top.webp",
+    "imageAlt": "Cherry Red Halter Bikini Top",
+    "price": 1799,
+    "tags": [
+      "wear"
+    ],
+    "date": "2026-12-11",
+    "link": "https://www.lemonlords.com/products/cherry-red-halter-bikini-top",
+    "description": "",
+    "draft": true
+  },
+  {
     "slug": "the-pottery-kit",
     "title": "The Pottery Kit",
     "image": "/images/the-pottery-kit.webp",
