@@ -1,5 +1,20 @@
 [
   {
+    "slug": "the-pottery-kit",
+    "title": "The Pottery Kit",
+    "image": "/images/the-pottery-kit.webp",
+    "imageAlt": "The Pottery Kit",
+    "price": 2990,
+    "tags": [
+      "live",
+      "play"
+    ],
+    "date": "2026-12-11",
+    "link": "https://moldedworld.com/products/the-pottery-kit",
+    "description": "",
+    "draft": true
+  },
+  {
     "slug": "scale",
     "title": "Scale",
     "image": "/images/scale.webp",
