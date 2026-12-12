@@ -19,8 +19,8 @@
     "test:all": "npm run check && npm run test:coverage && npm run build && npm run test:build && E2E_SKIP_BUILD=1 npm run test:e2e"
   },
   "dependencies": {
-    "@astrojs/vercel": "11.0.22",
-    "astro": "7.4.13",
+    "@astrojs/vercel": "12.0.0",
+    "astro": "7.4.14",
     "sharp": "0.35.5"
   },
   "devDependencies": {
