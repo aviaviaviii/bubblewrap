@@ -5,6 +5,7 @@ import {
   SIGNUP_KEY,
   captureSignup,
   captureSignupFailed,
+  CRITICAL,
   consumeSignup,
   failedProperties,
   flushNewsletterSignup,
@@ -95,6 +96,17 @@ describe("signup payloads", () => {
       expect(e.properties).not.toHaveProperty("email");
       expect(JSON.stringify(e)).not.toMatch(/reader@example\.com/);
     }
+  });
+
+  it("sends signup and failure events instantly, skipping PostHog's 3 second batch queue", () => {
+    // Regression: PostHog sends $pageview at once but queues custom events, so a visitor
+    // leaving /success within 3 seconds kept the pageview and lost newsletter_signup.
+    const calls: unknown[][] = [];
+    const capture = (...args: unknown[]) => void calls.push(args);
+    captureSignup(capture as never, { page: "/", placement: "footer", confirmed: false });
+    captureSignupFailed(capture as never, "network");
+    expect(CRITICAL).toEqual({ send_instantly: true, transport: "sendBeacon" });
+    expect(calls.map((c) => c[2])).toEqual([CRITICAL, CRITICAL]);
   });
 
   it("swallows a throwing capture so it cannot break the caller", () => {
