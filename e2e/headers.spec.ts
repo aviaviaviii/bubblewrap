@@ -1,7 +1,7 @@
 // Confirms the built site sends the vercel.json security headers and that the
 // pages they cover load without a Content-Security-Policy break.
 import { readFileSync } from "node:fs";
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./posthog-fixture";
 
 const expected = Object.fromEntries(
   ((JSON.parse(readFileSync("vercel.json", "utf8")).headers ?? []) as { source: string; headers: { key: string; value: string }[] }[])

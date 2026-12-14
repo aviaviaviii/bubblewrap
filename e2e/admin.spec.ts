@@ -1,6 +1,7 @@
 // /admin in a real browser, against a fake /api/gift that behaves like the real one
 // (password check, list, add, edit, publish, delete). Nothing touches the real gift list.
-import { test, expect, type Page, type Route } from "@playwright/test";
+import { type Page, type Route } from "@playwright/test";
+import { test, expect } from "./posthog-fixture";
 import sharp from "sharp";
 
 const PASS = "open sesame";
