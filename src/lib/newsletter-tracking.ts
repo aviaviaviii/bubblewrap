@@ -12,7 +12,7 @@
 // text, so signups still work until that script is redeployed.
 // newsletter_signup_failed uses the script's error code, "network" if the request
 // never got through, or "bad_response" if the body is not usable. Neither event
-// includes the email address.
+// includes the email address. Both skip PostHog's batch queue (see CRITICAL below).
 
 export const SIGNUP_EVENT = "newsletter_signup";
 export const FAILED_EVENT = "newsletter_signup_failed";
@@ -20,7 +20,15 @@ export const SIGNUP_KEY = "bw-newsletter-signup";
 
 export type SignupMemory = { page: string; placement: string; confirmed: boolean };
 export type SignupProperties = { page: string; placement: string; confirmed: boolean };
-export type Capture = (event: string, properties?: Record<string, string | boolean>) => void;
+export type CaptureOptions = { send_instantly?: boolean; transport?: "sendBeacon" | "fetch" | "XHR" };
+export type Capture = (event: string, properties?: Record<string, string | boolean>, options?: CaptureOptions) => void;
+
+// PostHog sends $pageview at once but holds every other event in a batch queue for about
+// 3 seconds. A visitor who leaves /success inside that window (or whose phone freezes the
+// tab) loses the signup while the pageview survives. Signup events are the ones we cannot
+// afford to lose, so they skip the queue. sendBeacon also survives the redirect from the
+// form page when sessionStorage is blocked.
+export const CRITICAL: CaptureOptions = { send_instantly: true, transport: "sendBeacon" };
 
 export type ScriptReply =
   | { kind: "confirmed" }
@@ -85,7 +93,7 @@ export function consumeSignup(storage: Storage): SignupMemory | null {
 
 export function captureSignup(capture: Capture | undefined, data: SignupMemory): void {
   try {
-    capture?.(SIGNUP_EVENT, signupProperties(data.page, data.placement, data.confirmed));
+    capture?.(SIGNUP_EVENT, signupProperties(data.page, data.placement, data.confirmed), CRITICAL);
   } catch {
     // A throwing PostHog capture must not skip the /success redirect or show Try again.
   }
@@ -93,7 +101,7 @@ export function captureSignup(capture: Capture | undefined, data: SignupMemory):
 
 export function captureSignupFailed(capture: Capture | undefined, error: string): void {
   try {
-    capture?.(FAILED_EVENT, failedProperties(error));
+    capture?.(FAILED_EVENT, failedProperties(error), CRITICAL);
   } catch {
     // A throwing capture must not hide the retry state.
   }

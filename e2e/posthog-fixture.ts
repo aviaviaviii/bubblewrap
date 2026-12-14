@@ -18,14 +18,19 @@ import { test as base, expect } from "@playwright/test";
 
 export const POSTHOG_URL = /(^|\/\/|\.)([a-z0-9-]+\.)*posthog\.com(?::\d+)?(\/|$)/i;
 
-export const test = base.extend<{ posthogRequests: string[] }>({
+// posthogStub: false turns off the stub window.posthog so a test can run the real
+// library (served from e2e/fixtures). Requests to PostHog hosts are still recorded in
+// posthogRequests and still aborted unless the test answers them itself, because a route
+// the test registers later is tried before this one.
+export const test = base.extend<{ posthogRequests: string[]; posthogStub: boolean }>({
+  posthogStub: [true, { option: true }],
   posthogRequests: [
-    async ({ context }, use) => {
+    async ({ context, posthogStub }, use) => {
       const requests: string[] = [];
       context.on("request", (r) => {
         if (POSTHOG_URL.test(r.url())) requests.push(r.url());
       });
-      await context.addInitScript(() => {
+      if (posthogStub) await context.addInitScript(() => {
         const w = window as unknown as {
           __bwEvents?: { event: string; properties?: Record<string, unknown> }[];
           posthog?: unknown;
