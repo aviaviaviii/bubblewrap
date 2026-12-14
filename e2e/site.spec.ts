@@ -147,6 +147,79 @@ test.describe("price filter", () => {
   });
 });
 
+test.describe("filter tracking", () => {
+  const priced = (lo: number, hi: number) => live.filter((g) => g.price >= lo && g.price < hi).length;
+  type Ev = { event: string; properties?: Record<string, unknown> };
+  const filters = (page: import("@playwright/test").Page) =>
+    page.evaluate(() =>
+      (window as unknown as { __bwEvents: Ev[] }).__bwEvents.filter((e) => e.event === "filter_changed"),
+    );
+
+  test("picking a price band sends one filter_changed with the band, page, category and results", async ({ page }) => {
+    await installCaptureSpy(page);
+    await page.goto("/");
+    const sorted = page.locator("section.section").nth(1);
+    const menu = sorted.getByLabel("Price");
+    await expect(menu).toBeVisible();
+    expect(await filters(page)).toEqual([]);
+    await menu.selectOption("1000-2500");
+    await expect.poll(async () => (await filters(page)).length).toBe(1);
+    expect(await filters(page)).toEqual([
+      {
+        event: "filter_changed",
+        properties: { filter: "price", value: "1000-2500", previous: "any", page: "/", category: "all", results: priced(1000, 2500), order: "price_asc" },
+      },
+    ]);
+    await menu.selectOption("");
+    await expect.poll(async () => (await filters(page)).length).toBe(2);
+    expect((await filters(page))[1]).toEqual({
+      event: "filter_changed",
+      properties: { filter: "price", value: "any", previous: "1000-2500", page: "/", category: "all", results: live.length, order: "price_desc" },
+    });
+    // No PII: every filter_changed carries exactly these properties and nothing else.
+    const allowed = ["category", "filter", "order", "page", "previous", "results", "value"];
+    for (const e of await filters(page)) expect(Object.keys(e.properties ?? {}).sort()).toEqual(allowed);
+  });
+
+  test("on a tag page the category is the tag, and a shared ?price= link sends nothing on load", async ({ page }) => {
+    await installCaptureSpy(page);
+    await page.goto("/read?price=over-10000");
+    const sorted = page.locator("section.section").nth(1);
+    const menu = sorted.getByLabel("Price");
+    await expect(menu).toHaveValue("over-10000");
+    expect(await filters(page)).toEqual([]);
+    await menu.selectOption("under-500");
+    await expect.poll(async () => (await filters(page)).length).toBe(1);
+    expect((await filters(page))[0].properties).toMatchObject({
+      value: "under-500",
+      previous: "over-10000",
+      page: "/read",
+      category: "read",
+      results: live.filter((g) => g.tags.includes("read") && g.price < 500).length,
+    });
+  });
+
+  test("a throwing PostHog capture does not break the price filter", async ({ page }) => {
+    await page.addInitScript(() => {
+      (window as unknown as { posthog: unknown }).posthog = {
+        __loaded: true,
+        init() {},
+        capture() {
+          throw new Error("blocked");
+        },
+      };
+    });
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/");
+    const sorted = page.locator("section.section").nth(1);
+    await sorted.getByLabel("Price").selectOption("under-500");
+    await expect(page).toHaveURL(/\?price=under-500$/);
+    await expect(sorted.locator(".card:visible")).toHaveCount(priced(0, 500));
+    expect(errors).toEqual([]);
+  });
+});
+
 test.describe("tags", () => {
   test("nav marks the current page", async ({ page }) => {
     await page.goto("/");
