@@ -176,7 +176,9 @@ test.describe("filter tracking", () => {
       event: "filter_changed",
       properties: { filter: "price", value: "any", previous: "1000-2500", page: "/", category: "all", results: live.length, order: "price_desc" },
     });
-    expect(JSON.stringify(await filters(page))).not.toMatch(/@/);
+    // No PII: every filter_changed carries exactly these properties and nothing else.
+    const allowed = ["category", "filter", "order", "page", "previous", "results", "value"];
+    for (const e of await filters(page)) expect(Object.keys(e.properties ?? {}).sort()).toEqual(allowed);
   });
 
   test("on a tag page the category is the tag, and a shared ?price= link sends nothing on load", async ({ page }) => {
