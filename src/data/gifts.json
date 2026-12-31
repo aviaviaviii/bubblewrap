@@ -1,5 +1,19 @@
 [
   {
+    "slug": "thats-bananas",
+    "title": "that’s bananas",
+    "image": "/images/thats-bananas.webp",
+    "imageAlt": "that’s bananas",
+    "price": 2999,
+    "tags": [
+      "live"
+    ],
+    "date": "2026-12-31",
+    "link": "https://pophaus.in/products/thats-bananas",
+    "description": "",
+    "draft": true
+  },
+  {
     "slug": "pregnancy-birth-a-graphic-guide",
     "title": "Pregnancy & Birth : A Graphic Guide",
     "image": "/images/pregnancy-birth-a-graphic-guide.webp",
