@@ -1,5 +1,19 @@
 [
   {
+    "slug": "pregnancy-birth-a-graphic-guide",
+    "title": "Pregnancy & Birth : A Graphic Guide",
+    "image": "/images/pregnancy-birth-a-graphic-guide.webp",
+    "imageAlt": "Pregnancy & Birth : A Graphic Guide",
+    "price": 712,
+    "tags": [
+      "read"
+    ],
+    "date": "2026-12-31",
+    "link": "https://www.sapnaonline.com/books/pregnancy-birth-graphic-guide-laura-godfrey-1837731330-9781837731336",
+    "description": "",
+    "draft": true
+  },
+  {
     "slug": "cherry-red-halter-bikini-top",
     "title": "Cherry Red Halter Bikini Top",
     "image": "/images/cherry-red-halter-bikini-top.webp",
