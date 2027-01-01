@@ -1,5 +1,7 @@
 // The public site as a visitor uses it: browse, filter by tag, night mode, sign up.
-import { test, expect } from "@playwright/test";
+import { test, expect, POSTHOG_URL } from "./posthog-fixture";
+import { readFileSync } from "node:fs";
+import { gunzipSync, inflateSync } from "node:zlib";
 import data from "../src/data/gifts.json" with { type: "json" };
 
 const live = data.filter((g) => !g.draft);
@@ -392,5 +394,143 @@ test.describe("newsletter", () => {
     expect(events).toEqual([{ event: "newsletter_signup_failed", properties: { error: "bad_response" } }]);
     expectNoEmailInEvents(events, page.url());
     expect(page.url()).not.toMatch(/success/);
+  });
+});
+
+test.describe("PostHog is stubbed in browser tests", () => {
+  test("no request reaches a PostHog host while browsing, filtering and signing up", async ({ page, posthogRequests }) => {
+    await page.route(SCRIPT, (route) =>
+      route.fulfill({ status: 200, contentType: "text/plain", headers: { "access-control-allow-origin": "*" }, body: "ok" }),
+    );
+    await page.goto("/");
+    await page.locator("section.section").nth(1).getByLabel("Price").selectOption("under-500");
+    await page.goto("/read");
+    await page.getByLabel("Email").fill("reader@example.com");
+    await page.getByRole("button", { name: "Subscribe" }).click();
+    await expect(page).toHaveURL(/\/success$/);
+    await page.waitForLoadState("networkidle");
+    // The stub stands in for the library, so the loader never fetches it.
+    expect(await page.evaluate(() => (window as unknown as { posthog?: { __loaded?: boolean } }).posthog?.__loaded)).toBe(true);
+    expect(posthogRequests).toEqual([]);
+  });
+});
+
+// Turns a PostHog ingest body into its events. Bodies arrive as plain JSON, gzip, or
+// base64 (sendBeacon with ?compression=base64, or a form field data=<base64>).
+function decodeEvents(buf: Buffer | null): { event: string; properties?: Record<string, unknown> }[] {
+  if (!buf || buf.length === 0) return [];
+  let text = "";
+  if (buf[0] === 0x1f && buf[1] === 0x8b) text = gunzipSync(buf).toString();
+  else if (buf[0] === 0x78) text = inflateSync(buf).toString();
+  else text = buf.toString("utf8");
+  const trimmed = text.trim();
+  if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) {
+    let b64 = trimmed;
+    const form = new URLSearchParams(trimmed);
+    if (form.has("data")) b64 = form.get("data")!;
+    try {
+      const raw = Buffer.from(b64, "base64");
+      text = raw[0] === 0x1f && raw[1] === 0x8b ? gunzipSync(raw).toString() : raw.toString("utf8");
+    } catch {
+      text = trimmed;
+    }
+  }
+  try {
+    const data = JSON.parse(text);
+    if (Array.isArray(data)) return data;
+    if (Array.isArray(data?.batch)) return data.batch;
+    return [data];
+  } catch {
+    throw new Error("Could not decode a PostHog ingest body");
+  }
+}
+
+// The tests above replace window.posthog with a spy, so they never run the real library.
+// That is how a signup event that PostHog held back in its batch queue went unnoticed: the
+// spy records a capture the moment it is called, the real library does not. This one runs
+// the real posthog-js 1.458.10 from a checked-in copy (e2e/fixtures) and answers every
+// request to a PostHog host itself, so nothing reaches the network. It checks that the
+// signup event goes out as soon as /success loads.
+test.describe("newsletter with the real PostHog library", () => {
+  test.use({ posthogStub: false });
+  test.skip(({ browserName, isMobile }) => browserName !== "chromium" || isMobile, "one real-library run is enough");
+
+  test("newsletter_signup is sent at once on /success, not after PostHog's 3 second batch", async ({ page, posthogRequests }) => {
+    // PostHog drops events from anything that looks like an automated browser.
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "webdriver", { get: () => false });
+      Object.defineProperty(navigator, "userAgentData", { get: () => undefined });
+    });
+    await page.route(SCRIPT, (route) => route.fulfill({ status: 200, contentType: "text/plain", headers: { "access-control-allow-origin": "*" }, body: "ok" }));
+
+    const answered = new Set<string>();
+    const unexpected: string[] = [];
+    const sent: { events: { event: string; properties?: Record<string, unknown> }[]; at: number }[] = [];
+    const decoded: string[] = [];
+    const library = readFileSync(new URL("./fixtures/posthog-array-1.458.10.txt", import.meta.url));
+    const cors = { "access-control-allow-origin": "*" };
+
+    await page.route(POSTHOG_URL, async (route) => {
+      const req = route.request();
+      const url = new URL(req.url());
+      const path = url.pathname;
+      answered.add(req.url());
+      if (path === "/static/array.js") {
+        return route.fulfill({ status: 200, contentType: "application/javascript", headers: cors, body: library });
+      }
+      if (/\/config(\.js)?$/.test(path)) {
+        // Remote config as JSON, or as the JS form when the .js path is requested.
+        const cfg = JSON.stringify({ token: "test", supportedCompression: ["gzip-js"], autocapture_opt_out: false });
+        return path.endsWith(".js")
+          ? route.fulfill({ status: 200, contentType: "application/javascript", headers: cors, body: cfg })
+          : route.fulfill({ status: 200, contentType: "application/json", headers: cors, body: cfg });
+      }
+      if (/^\/(flags|decide)\/?$/.test(path)) {
+        return route.fulfill({ status: 200, contentType: "application/json", headers: cors, body: JSON.stringify({ featureFlags: {}, featureFlagPayloads: {}, errorsWhileComputingFlags: false }) });
+      }
+      if (/^\/(e|batch|i\/v0\/e|s)\/?$/.test(path)) {
+        const events = decodeEvents(req.postDataBuffer());
+        for (const ev of events) decoded.push(JSON.stringify(ev));
+        sent.push({ events, at: Date.now() });
+        return route.fulfill({ status: 200, contentType: "application/json", headers: cors, body: '{"status":1}' });
+      }
+      if (/^\/static\/.*\.js$/.test(path) || /surveys/.test(path)) {
+        // Optional extensions (recorder, surveys, web vitals) and survey definitions.
+        return path.endsWith(".js")
+          ? route.fulfill({ status: 200, contentType: "application/javascript", headers: cors, body: "" })
+          : route.fulfill({ status: 200, contentType: "application/json", headers: cors, body: '{"surveys":[]}' });
+      }
+      unexpected.push(req.method() + " " + req.url());
+      return route.fulfill({ status: 200, contentType: "application/json", headers: cors, body: "{}" });
+    });
+
+    await page.goto("/live", { waitUntil: "load" });
+    await page.waitForFunction(() => (window as unknown as { posthog?: { __loaded?: boolean } }).posthog?.__loaded === true, null, { timeout: 15_000 });
+    expect(await page.evaluate(() => (window as unknown as { posthog?: { version?: string } }).posthog?.version)).toBe("1.458.10");
+
+    await page.getByLabel("Email").fill("reader@example.com");
+    await page.getByRole("button", { name: "Subscribe" }).click();
+    await expect(page).toHaveURL(/\/success$/);
+    const arrived = Date.now();
+
+    await expect.poll(() => sent.some((s) => s.events.some((e) => e.event === "newsletter_signup")), { timeout: 2000, intervals: [100] }).toBe(true);
+    const signupBatch = sent.find((s) => s.events.some((e) => e.event === "newsletter_signup"))!;
+    expect(signupBatch.at - arrived).toBeLessThan(2000);
+    const signup = signupBatch.events.find((e) => e.event === "newsletter_signup")!;
+    expect(signup.properties).toMatchObject({ page: "/live", placement: "footer" });
+
+    // Beacon and compressed bodies are base64 or gzip, so check the decoded events.
+    await page.waitForTimeout(3500);
+    expect(decoded.length).toBeGreaterThan(0);
+    for (const text of decoded) {
+      expect(text).not.toMatch(/reader@example\.com/i);
+      expect(text).not.toContain("@");
+    }
+    for (const s of sent) for (const e of s.events) expect(e.properties ?? {}).not.toHaveProperty("email");
+
+    // Every request to a PostHog host was answered by this test, and none was left for the network.
+    expect(unexpected).toEqual([]);
+    expect(posthogRequests.length).toBeGreaterThan(0);
+    expect(posthogRequests.filter((u) => !answered.has(u))).toEqual([]);
   });
 });
