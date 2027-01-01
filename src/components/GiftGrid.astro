@@ -80,6 +80,8 @@ const bands = priceFilter ? priceBands.filter((b) => gifts.some((g) => g.price >
 </section>
 
 <script>
+  import { trackPriceFilter } from "../lib/filter-tracking";
+
   for (const select of document.querySelectorAll<HTMLSelectElement>("[data-price-filter]")) {
     const grid = select.closest("section")!.querySelector<HTMLUListElement>(".grid")!;
     const items = [...grid.querySelectorAll<HTMLLIElement>(":scope > li")];
@@ -108,6 +110,13 @@ const bands = priceFilter ? priceBands.filter((b) => gifts.some((g) => g.price >
     const wanted = new URL(location.href).searchParams.get("price") ?? "";
     if ([...select.options].some((o) => o.value === wanted)) select.value = wanted;
     select.addEventListener("change", apply);
+    // PostHog filter_changed, after apply so the result count is the one on screen.
+    // Registered after apply, and a ?price= link applied on load fires no change.
+    trackPriceFilter(select, {
+      // Band ids come from the menu itself, so the gift list stays out of the page script.
+      bandIds: [...select.options].map((o) => o.value).filter(Boolean),
+      countResults: () => items.filter((li) => !li.hidden).length,
+    });
     if (select.value) apply();
     select.closest("label")!.hidden = false;
   }
