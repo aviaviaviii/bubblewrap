@@ -1,5 +1,5 @@
 // The public site as a visitor uses it: browse, filter by tag, night mode, sign up.
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./posthog-fixture";
 import data from "../src/data/gifts.json" with { type: "json" };
 
 const live = data.filter((g) => !g.draft);
@@ -392,5 +392,23 @@ test.describe("newsletter", () => {
     expect(events).toEqual([{ event: "newsletter_signup_failed", properties: { error: "bad_response" } }]);
     expectNoEmailInEvents(events, page.url());
     expect(page.url()).not.toMatch(/success/);
+  });
+});
+
+test.describe("PostHog is stubbed in browser tests", () => {
+  test("no request reaches a PostHog host while browsing, filtering and signing up", async ({ page, posthogRequests }) => {
+    await page.route(SCRIPT, (route) =>
+      route.fulfill({ status: 200, contentType: "text/plain", headers: { "access-control-allow-origin": "*" }, body: "ok" }),
+    );
+    await page.goto("/");
+    await page.locator("section.section").nth(1).getByLabel("Price").selectOption("under-500");
+    await page.goto("/read");
+    await page.getByLabel("Email").fill("reader@example.com");
+    await page.getByRole("button", { name: "Subscribe" }).click();
+    await expect(page).toHaveURL(/\/success$/);
+    await page.waitForLoadState("networkidle");
+    // The stub stands in for the library, so the loader never fetches it.
+    expect(await page.evaluate(() => (window as unknown as { posthog?: { __loaded?: boolean } }).posthog?.__loaded)).toBe(true);
+    expect(posthogRequests).toEqual([]);
   });
 });
